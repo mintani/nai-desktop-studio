@@ -18,6 +18,7 @@ import {
   Download,
   Hash,
   Info,
+  Paintbrush,
   ScanSearch,
   Trash2,
   X,
@@ -38,6 +39,7 @@ type Props = {
   onCopySeed: (image: GeneratedImage) => void;
   onAnalyze: (image: GeneratedImage) => void;
   onDelete: (image: GeneratedImage) => void;
+  onInpaint: (image: GeneratedImage) => void;
 };
 
 // Controls over the overlay are unified as semi-transparent white buttons (a
@@ -56,6 +58,7 @@ export function ImageLightbox({
   onCopySeed,
   onAnalyze,
   onDelete,
+  onInpaint,
 }: Props) {
   const { t, locale } = useI18n();
   const index = images.findIndex((img) => img.id === currentId);
@@ -451,6 +454,18 @@ export function ImageLightbox({
         >
           <Info className="size-5" aria-hidden />
           <span className="sr-only">{t("viewer.action.info")}</span>
+        </button>
+        <button
+          type="button"
+          className={CTRL}
+          title={t("inpaint.start")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInpaint(current);
+          }}
+        >
+          <Paintbrush className="size-5" aria-hidden />
+          <span className="sr-only">{t("inpaint.start")}</span>
         </button>
         <button
           type="button"

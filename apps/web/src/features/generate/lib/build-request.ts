@@ -29,6 +29,17 @@ export function supportsTransparency(model: string) {
   return model.startsWith("nai-diffusion-5");
 }
 
+/**
+ * The model a run really uses. V5 Curated has no inpainting model, so the
+ * server sends its infills to V4.5 Curated, and the request has to keep to
+ * what that one takes.
+ */
+function runModel(form: FormState) {
+  return form.inpaint && form.model === "nai-diffusion-5-curated"
+    ? "nai-diffusion-4-5-curated"
+    : form.model;
+}
+
 /** V5 has no noise schedule; the official app drops the field for it. */
 export function supportsNoiseSchedule(model: string) {
   return !model.startsWith("nai-diffusion-5");
@@ -114,7 +125,7 @@ export function buildGenerateRequest(
           // use_coords). A free point snaps to its grid cell for models that
           // only know the grid.
           ...(character.position
-            ? { position: resolvePlacement(character.position, form.model) }
+            ? { position: resolvePlacement(character.position, runModel(form)) }
             : {}),
         }))
     : undefined;
@@ -156,7 +167,7 @@ export function buildGenerateRequest(
     // channel is written (straight is the official app's default), and without
     // the background tag that channel is opaque anyway, so the two travel
     // together.
-    ...(form.transparentBackground && supportsTransparency(form.model)
+    ...(form.transparentBackground && supportsTransparency(runModel(form))
       ? { straight_alpha: true, tag_hint_transparent_background: true }
       : {}),
     image_format: "png",
@@ -164,15 +175,25 @@ export function buildGenerateRequest(
     index,
     ...(nSamples === undefined ? {} : { n_samples: nSamples }),
     ...(characters && characters.length > 0 ? { characters } : {}),
-    ...(form.i2i
+    // One or the other. A mask means the run is an infill, which NovelAI does
+    // with a different model, so sending both would be rejected downstream.
+    ...(form.inpaint
       ? {
-          i2i: {
-            image: form.i2i.imageBase64,
-            strength: form.i2i.strength,
-            noise: form.i2i.noise,
+          inpaint: {
+            image: form.inpaint.imageBase64,
+            mask: form.inpaint.maskBase64,
+            strength: form.inpaint.strength,
           },
         }
-      : {}),
+      : form.i2i
+        ? {
+            i2i: {
+              image: form.i2i.imageBase64,
+              strength: form.i2i.strength,
+              noise: form.i2i.noise,
+            },
+          }
+        : {}),
     ...(useVibes
       ? {
           controlnet: {

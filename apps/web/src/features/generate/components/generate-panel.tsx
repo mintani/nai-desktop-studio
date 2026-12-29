@@ -27,6 +27,7 @@ import { supportsFreePlacement } from "../lib/placement";
 import type { FormState, GenerationMode } from "../types/generate";
 import type { TemplateSelection } from "../types/template";
 import { CharactersSection } from "./characters-section";
+import { I2iSection } from "./i2i-section";
 import {
   AdvancedSettings,
   CountField,
@@ -128,7 +129,6 @@ export function GeneratePanel({
   const referencesSent =
     form.referenceMode === "reference" && supportsReferences(form.model);
   const referenceCount =
-    (form.i2i ? 1 : 0) +
     (vibesSent ? form.vibes.length : 0) +
     (referencesSent ? form.references.length : 0);
   const supportsCharacters = modelSupportsCharacters(form.model);
@@ -178,6 +178,16 @@ export function GeneratePanel({
             </Section>
           ) : (
             <PromptSection form={form} update={update} />
+          )}
+
+          {/* Keyed by the image: the sliders hold local state, and a new source
+              starts from its own values. */}
+          {form.i2i && (
+            <I2iSection
+              key={form.i2i.previewUrl}
+              i2i={form.i2i}
+              update={update}
+            />
           )}
 
           <SizeField form={form} update={update} />

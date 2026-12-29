@@ -44,6 +44,8 @@ const en = {
     "Skipped {count} scene(s): they build an empty prompt.",
   "generate.template.imagesDropped":
     "Skipped {count} image(s) from the style: the panel holds fewer.",
+  "generate.template.referencesUnsupported":
+    "The style's reference images are not used: {model} does not take them.",
 
   "generate.situationPicker.title": "Choose scenes",
   "generate.situationPicker.description":
@@ -72,6 +74,7 @@ const en = {
   "generate.ucPreset": "Negative preset",
   "generate.qualityTags": "Add quality tags",
   "generate.varietyBoost": "Variety boost",
+  "generate.transparentBackground": "Transparent background",
 
   "generate.uc.light": "Light",
   "generate.uc.strong": "Strong",
@@ -93,10 +96,13 @@ const en = {
   "generate.placement.label": "Placement",
   "generate.placement.hint":
     "Click a cell to place them. The next character takes over after that.",
+  "generate.placement.hintFree":
+    "Click anywhere on the frame to place them. The next character takes over after that.",
   "generate.placement.hintEmpty": "Add a character to place it.",
   "generate.placement.none": "Anywhere",
   "generate.placement.clear": "Take off the frame",
   "generate.placement.cell": "Place “{name}” at {cell}",
+  "generate.placement.point": "Place “{name}” where you click",
 
   "generate.picker.title": "Choose characters",
   "generate.picker.description":
@@ -128,8 +134,86 @@ const en = {
   "workspace.themeDark": "Dark",
   "workspace.themeSystem": "System",
 
+  "referenceLibrary.title": "Reference library",
+  "referenceLibrary.description":
+    "Saved reference images. A vibe is encoded once and free to reuse after that.",
+  "referenceLibrary.search": "Search by name or group",
+  "referenceLibrary.add": "Add image",
+  "referenceLibrary.newName": "Untitled",
+  "referenceLibrary.empty":
+    "Nothing saved yet. Add an image to reuse it without paying to encode it again.",
+  "referenceLibrary.noMatch": "Nothing matches",
+  "referenceLibrary.name": "Name",
+  "referenceLibrary.encoded": "encoded — free",
+  "referenceLibrary.notEncoded": "2 Anlas on first use",
+  "referenceLibrary.preciseCost": "5 Anlas per image",
+  "referenceLibrary.infoExtractedHint":
+    "Changing this throws the stored encode away, so the next use pays 2 Anlas again.",
+  "referenceLibrary.pickToEdit": "Pick an image to change its settings.",
+  "referenceLibrary.saveError": "Could not save the reference",
+  "referenceLibrary.open": "From the library",
+  "referenceLibrary.picked": "{count} from the library",
+  "referenceLibrary.resolveError":
+    "Could not read the library, so this run goes without it.",
+  "referenceLibrary.dropped": "Left out {count} library reference(s).",
+  "referenceLibrary.atMax":
+    "This run already carries as many reference images as it can.",
+
+  "referenceStore.vibeTitle": "Vibe store",
+  "referenceStore.referenceTitle": "Precise reference store",
+  "referenceStore.noSelection": "Select an image to edit",
+  "referenceStore.copyName": "{name} copy",
+  "referenceStore.duplicate": "Duplicate",
+  "referenceStore.duplicateError": "Could not copy the image",
+  "referenceStore.deleteTitle": "Delete this image?",
+  "referenceStore.deleteDescription":
+    "“{name}” will be removed, along with any stored encode. This cannot be undone.",
+  "referenceStore.deleted": "Deleted “{name}”",
+  "referenceStore.deleteError": "Could not delete the image",
+
+  "generate.anlasConfirm.title": "This run spends Anlas",
+  "generate.anlasConfirm.description":
+    "The reference images add about {count} Anlas on top of the images themselves. Go ahead?",
+  "generate.anlasConfirm.pending": "Working out what this run costs\u2026",
+  "generate.anlasConfirm.encoding":
+    "Encoding the vibe images: {count} Anlas, once — reused free after that",
+  "generate.anlasConfirm.vibe":
+    "Vibes past the free four: {count} Anlas across the run",
+  "generate.anlasConfirm.precise":
+    "Precise references: {count} Anlas across the run",
+  "generate.anlasConfirm.confirm": "Generate",
+
+  "inpaint.title": "Paint what should change",
+  "inpaint.description":
+    "Anything you paint is redrawn. The rest of the picture is kept.",
+  "inpaint.section": "Partial redraw (inpaint)",
+  "inpaint.tool": "Tool",
+  "inpaint.paint": "Paint",
+  "inpaint.erase": "Erase",
+  "inpaint.brush": "Brush size",
+  "inpaint.clear": "Start over",
+  "inpaint.ready": "Ready",
+  "inpaint.needMask": "Paint an area first",
+  "inpaint.save": "Use this mask",
+  "inpaint.edit": "Edit the mask",
+  "inpaint.strength": "Change amount",
+  "inpaint.start": "Redraw part of this",
+  "inpaint.errorLoad": "Could not open that image",
+
+  "drop.title": "Use this image for",
+  "drop.hint": "Drop an image to use it here",
+  "drop.i2i.title": "Redraw from this image",
+  "drop.i2i.detail": "The next run starts from this picture instead of noise.",
+  "drop.prompt.title": "Load its settings",
+  "drop.prompt.found": "{count} setting(s) found in the file",
+  "drop.prompt.none": "This file carries no settings",
+  "drop.vibe.title": "Use as a vibe",
+  "drop.vibe.detail": "Transfers the look. Encoding costs 2 Anlas.",
+  "drop.reference.title": "Use as a precise reference",
+  "drop.reference.detail": "Copies the character or style. 5 Anlas per image.",
+  "drop.loaded": "Loaded {count} setting(s) from the image",
+
   "reference.i2i.title": "Source image (i2i)",
-  "reference.i2i.pick": "Choose a source image",
   "reference.i2i.strength": "Change amount",
   "reference.i2i.noise": "Noise",
   "reference.mode.label": "Reference type",
@@ -147,6 +231,8 @@ const en = {
   "reference.warn.vibeEncode": "Encoding will cost 2 Anlas when you generate",
   "reference.warn.precise": "A precise reference costs 5 Anlas per image",
   "reference.onlyV45": "Precise reference works on V4.5 models only",
+  "reference.noneOnV5":
+    "V5 models do not support vibe or precise reference yet",
   "reference.error.notImage": "Choose an image file",
   "reference.error.tooLarge": "Images must be 10 MB or smaller",
 
@@ -216,6 +302,8 @@ const ja: Record<keyof typeof en, string> = {
     "プロンプトが空になる {count} 件を除きました。",
   "generate.template.imagesDropped":
     "絵柄の画像 {count} 枚を省きました。パネルの上限を超えています。",
+  "generate.template.referencesUnsupported":
+    "絵柄の参照画像は使いません。{model} では受け付けられません。",
 
   "generate.situationPicker.title": "シチュエーションを選択",
   "generate.situationPicker.description":
@@ -244,6 +332,7 @@ const ja: Record<keyof typeof en, string> = {
   "generate.ucPreset": "ネガティブプリセット",
   "generate.qualityTags": "クオリティタグを付ける",
   "generate.varietyBoost": "バリエーション強化",
+  "generate.transparentBackground": "背景を透過する",
 
   "generate.uc.light": "ライト",
   "generate.uc.strong": "ストロング",
@@ -265,10 +354,13 @@ const ja: Record<keyof typeof en, string> = {
   "generate.placement.label": "配置",
   "generate.placement.hint":
     "セルを押すと配置します。そのあとは次のキャラクターに移ります。",
+  "generate.placement.hintFree":
+    "フレームの好きな位置を押すと配置します。そのあとは次のキャラクターに移ります。",
   "generate.placement.hintEmpty": "キャラクターを追加すると配置できます。",
   "generate.placement.none": "指定なし",
   "generate.placement.clear": "位置を外す",
   "generate.placement.cell": "「{name}」を {cell} に配置",
+  "generate.placement.point": "「{name}」を押した位置に配置",
 
   "generate.picker.title": "キャラクターを選択",
   "generate.picker.description":
@@ -300,8 +392,83 @@ const ja: Record<keyof typeof en, string> = {
   "workspace.themeDark": "ダーク",
   "workspace.themeSystem": "システム",
 
+  "referenceLibrary.title": "参照ライブラリ",
+  "referenceLibrary.description":
+    "保存した参照画像。バイブは 1 度エンコードすれば、以後は無料で使い回せます。",
+  "referenceLibrary.search": "名前・グループで検索",
+  "referenceLibrary.add": "画像を追加",
+  "referenceLibrary.newName": "無題",
+  "referenceLibrary.empty":
+    "まだありません。画像を追加すると、次からはエンコード代を払わずに使えます。",
+  "referenceLibrary.noMatch": "一致するものがありません",
+  "referenceLibrary.name": "名前",
+  "referenceLibrary.encoded": "エンコード済み — 無料",
+  "referenceLibrary.notEncoded": "初回のみ 2 Anlas",
+  "referenceLibrary.preciseCost": "1 枚 5 Anlas",
+  "referenceLibrary.infoExtractedHint":
+    "変更すると保存済みのエンコードを捨てるので、次の利用でまた 2 Anlas かかります。",
+  "referenceLibrary.pickToEdit": "画像を選ぶと設定を変えられます。",
+  "referenceLibrary.saveError": "参照を保存できませんでした",
+  "referenceLibrary.open": "ライブラリから選ぶ",
+  "referenceLibrary.picked": "ライブラリから {count} 件",
+  "referenceLibrary.resolveError":
+    "ライブラリを読めなかったので、ライブラリ無しで生成します。",
+  "referenceLibrary.dropped": "ライブラリ参照 {count} 件を除きました。",
+  "referenceLibrary.atMax": "この生成で使える参照画像の上限に達しています。",
+
+  "referenceStore.vibeTitle": "バイブストア",
+  "referenceStore.referenceTitle": "精密参照ストア",
+  "referenceStore.noSelection": "編集する画像を選択してください",
+  "referenceStore.copyName": "{name} のコピー",
+  "referenceStore.duplicate": "複製",
+  "referenceStore.duplicateError": "画像を複製できませんでした",
+  "referenceStore.deleteTitle": "この画像を削除しますか？",
+  "referenceStore.deleteDescription":
+    "「{name}」を保存済みエンコードごと削除します。この操作は取り消せません。",
+  "referenceStore.deleted": "「{name}」を削除しました",
+  "referenceStore.deleteError": "画像を削除できませんでした",
+
+  "generate.anlasConfirm.title": "Anlas を消費します",
+  "generate.anlasConfirm.description":
+    "参照画像の分として、画像そのものの費用に約 {count} Anlas が上乗せされます。続けますか。",
+  "generate.anlasConfirm.pending": "この生成の費用を計算しています…",
+  "generate.anlasConfirm.encoding":
+    "バイブのエンコード: {count} Anlas（初回のみ。以降は無料で使い回せます）",
+  "generate.anlasConfirm.vibe": "無料枠 4 枚を超えるバイブ: 合計 {count} Anlas",
+  "generate.anlasConfirm.precise": "精密参照: 合計 {count} Anlas",
+  "generate.anlasConfirm.confirm": "生成する",
+
+  "inpaint.title": "描き直す場所を塗ってください",
+  "inpaint.description":
+    "塗った部分だけが描き直され、それ以外はそのまま残ります。",
+  "inpaint.section": "部分的に描き直す (inpaint)",
+  "inpaint.tool": "道具",
+  "inpaint.paint": "塗る",
+  "inpaint.erase": "消す",
+  "inpaint.brush": "ブラシの太さ",
+  "inpaint.clear": "塗り直す",
+  "inpaint.ready": "準備できました",
+  "inpaint.needMask": "先に塗ってください",
+  "inpaint.save": "このマスクを使う",
+  "inpaint.edit": "マスクを編集",
+  "inpaint.strength": "変化量",
+  "inpaint.start": "一部を描き直す",
+  "inpaint.errorLoad": "この画像を開けませんでした",
+
+  "drop.title": "この画像をどう使いますか",
+  "drop.hint": "画像をドロップすると使えます",
+  "drop.i2i.title": "この画像から描き直す",
+  "drop.i2i.detail": "ノイズではなくこの絵を出発点にして生成します。",
+  "drop.prompt.title": "設定を読み込む",
+  "drop.prompt.found": "ファイルに {count} 項目の設定があります",
+  "drop.prompt.none": "この画像に設定は入っていません",
+  "drop.vibe.title": "バイブ転送に使う",
+  "drop.vibe.detail": "雰囲気を写します。エンコードに 2 Anlas。",
+  "drop.reference.title": "精密参照に使う",
+  "drop.reference.detail": "キャラクターや画風を写します。1 枚あたり 5 Anlas。",
+  "drop.loaded": "画像から {count} 項目の設定を読み込みました",
+
   "reference.i2i.title": "元画像 (i2i)",
-  "reference.i2i.pick": "元画像を選ぶ",
   "reference.i2i.strength": "変化量",
   "reference.i2i.noise": "ノイズ",
   "reference.mode.label": "参照の種類",
@@ -319,6 +486,7 @@ const ja: Record<keyof typeof en, string> = {
   "reference.warn.vibeEncode": "生成時にエンコードで 2 Anlas を消費します",
   "reference.warn.precise": "精密参照は 1 枚あたり 5 Anlas を消費します",
   "reference.onlyV45": "精密参照は V4.5 系モデルでのみ使えます",
+  "reference.noneOnV5": "V5 系モデルは Vibe・精密参照にまだ対応していません",
   "reference.error.notImage": "画像ファイルを選択してください",
   "reference.error.tooLarge": "画像サイズは 10MB 以内にしてください",
 
@@ -342,4 +510,252 @@ const ja: Record<keyof typeof en, string> = {
   "generate.error.failed": "生成に失敗しました",
 };
 
-export const generate = { en, ja };
+const zh: Record<keyof typeof en, string> = {
+  "generate.run": "生成",
+  "generate.stop": "停止",
+  "generate.prompt": "提示词",
+  "generate.promptPlaceholder": "1girl, solo, looking at viewer, ...",
+  "generate.negativePrompt": "负面提示词",
+  "generate.negativePlaceholder": "想要排除的元素",
+
+  "generate.mode.label": "生成模式",
+  "generate.mode.normal": "普通",
+  "generate.mode.batch": "批量",
+
+  "generate.model": "模型",
+  "generate.resolution": "分辨率",
+  "generate.size.portrait": "纵向",
+  "generate.size.landscape": "横向",
+  "generate.size.other": "其他",
+  "generate.size.square": "方形",
+  "generate.size.largePortrait": "纵向 L",
+  "generate.size.largeLandscape": "横向 L",
+  "generate.count": "张数",
+
+  "generate.section.template": "模板",
+  "generate.section.characters": "角色",
+  "generate.section.reference": "参考图",
+  "generate.section.advanced": "高级设置",
+
+  "generate.template.situations": "场景",
+  "generate.template.style": "风格",
+  "generate.template.characters": "角色",
+  "generate.template.pickSituations": "选择场景",
+  "generate.template.pickCharacters": "选择角色",
+  "generate.template.pickStyle": "选择风格",
+  "generate.template.situationCount": "已选 {count} 个场景",
+  "generate.template.characterCount": "已选 {count} 个角色",
+  "generate.template.dropGroup": "取消选择“{name}”",
+  "generate.template.total": "{count} 张 — {scenes} 个场景 × {per}",
+  "generate.template.hint":
+    "选择要生成的场景。每个场景都使用同一组角色和风格。",
+  "generate.template.noSituation": "请至少选择一个场景",
+  "generate.template.allEmpty": "所选场景生成的提示词都是空的。请先填写内容。",
+  "generate.template.someEmpty":
+    "已跳过 {count} 个场景：它们生成的提示词为空。",
+  "generate.template.imagesDropped":
+    "已跳过风格中的 {count} 张图片：面板能容纳的数量更少。",
+  "generate.template.referencesUnsupported":
+    "风格中的参考图不会使用：{model} 不支持参考图。",
+
+  "generate.situationPicker.title": "选择场景",
+  "generate.situationPicker.description":
+    "可以整组一次选择，也可以展开后逐个选择场景。",
+  "generate.situationPicker.search": "按分组或名称搜索",
+  "generate.situationPicker.empty": "没有匹配的场景",
+  "generate.situationPicker.expand": "展开场景",
+  "generate.situationPicker.selectedCount": "已选 {count} 个",
+
+  "generate.stylePicker.title": "选择风格",
+  "generate.stylePicker.description":
+    "整次生成共用一个风格，模型和参数也由风格决定。",
+  "generate.stylePicker.search": "按名称或标签搜索",
+  "generate.stylePicker.empty": "没有匹配的风格",
+  "generate.stylePicker.none": "不使用风格",
+  "generate.stylePicker.clear": "清除",
+
+  "generate.steps": "步数",
+  "generate.scale": "提示词引导强度",
+  "generate.cfgRescale": "CFG 重缩放",
+  "generate.seed": "种子",
+  "generate.seedRandom": "随机",
+  "generate.seedReset": "恢复为随机种子",
+  "generate.sampler": "采样器",
+  "generate.noiseSchedule": "噪声调度",
+  "generate.ucPreset": "负面预设",
+  "generate.qualityTags": "添加质量标签",
+  "generate.varietyBoost": "多样性增强",
+  "generate.transparentBackground": "透明背景",
+
+  "generate.uc.light": "轻度",
+  "generate.uc.strong": "强力",
+  "generate.uc.humanFocus": "人物侧重",
+  "generate.uc.furryFocus": "兽人侧重",
+  "generate.uc.none": "无",
+
+  "generate.character.add": "添加角色",
+  "generate.character.n": "角色 {index}",
+  "generate.character.enable": "启用",
+  "generate.character.disable": "禁用",
+  "generate.character.promptPlaceholder": "1girl, blonde hair, ...",
+  "generate.character.negativePlaceholder": "该角色的负面提示词",
+  "generate.character.select": "接下来放置这个角色",
+  "generate.character.moveUp": "上移",
+  "generate.character.moveDown": "下移",
+  "generate.character.remove": "移除",
+
+  "generate.placement.label": "位置",
+  "generate.placement.hint": "点击格子即可放置。之后会切换到下一个角色。",
+  "generate.placement.hintFree":
+    "点击画面上的任意位置即可放置。之后会切换到下一个角色。",
+  "generate.placement.hintEmpty": "添加角色后即可放置。",
+  "generate.placement.none": "不指定",
+  "generate.placement.clear": "取消位置",
+  "generate.placement.cell": "将“{name}”放到 {cell}",
+  "generate.placement.point": "将“{name}”放到点击的位置",
+
+  "generate.picker.title": "选择角色",
+  "generate.picker.description": "点击即可添加或移除。顺序和位置在右侧设置。",
+  "generate.picker.search": "按名称或标签搜索",
+  "generate.picker.group": "分组",
+  "generate.picker.groupAll": "全部分组",
+  "generate.picker.manage": "管理",
+  "generate.picker.empty": "没有匹配的角色",
+  "generate.picker.noPrompt": "（无提示词）",
+  "generate.picker.missing": "（缺失）",
+  "generate.picker.emptySelection": "从左侧选择角色后，可在此设置顺序和站位。",
+  "generate.picker.selectedCount": "已选 {count} 个",
+  "generate.picker.clear": "全部清除",
+  "generate.picker.done": "完成",
+
+  "workspace.togglePanel": "显示或隐藏设置面板",
+  "workspace.viewSingle": "单张查看",
+  "workspace.viewGrid": "网格",
+  "workspace.tileSmall": "小",
+  "workspace.tileMedium": "中",
+  "workspace.tileLarge": "大",
+  "workspace.library": "图库",
+  "workspace.settings": "设置",
+  "workspace.language": "语言",
+  "workspace.theme": "主题",
+  "workspace.themeLight": "浅色",
+  "workspace.themeDark": "深色",
+  "workspace.themeSystem": "跟随系统",
+
+  "referenceLibrary.title": "参考图库",
+  "referenceLibrary.description":
+    "已保存的参考图。Vibe 只需编码一次，之后可免费重复使用。",
+  "referenceLibrary.search": "按名称或分组搜索",
+  "referenceLibrary.add": "添加图片",
+  "referenceLibrary.newName": "未命名",
+  "referenceLibrary.empty":
+    "还没有保存任何图片。添加后即可重复使用，无需再次支付编码费用。",
+  "referenceLibrary.noMatch": "没有匹配的内容",
+  "referenceLibrary.name": "名称",
+  "referenceLibrary.encoded": "已编码 — 免费",
+  "referenceLibrary.notEncoded": "首次使用 2 Anlas",
+  "referenceLibrary.preciseCost": "每张 5 Anlas",
+  "referenceLibrary.infoExtractedHint":
+    "修改后会丢弃已保存的编码，下次使用需再支付 2 Anlas。",
+  "referenceLibrary.pickToEdit": "选择图片即可修改其设置。",
+  "referenceLibrary.saveError": "无法保存参考图",
+  "referenceLibrary.open": "从图库选择",
+  "referenceLibrary.picked": "已从图库选择 {count} 张",
+  "referenceLibrary.resolveError": "无法读取图库，本次生成将不使用图库参考图。",
+  "referenceLibrary.dropped": "已排除 {count} 张图库参考图。",
+  "referenceLibrary.atMax": "本次生成的参考图数量已达上限。",
+
+  "referenceStore.vibeTitle": "Vibe 库",
+  "referenceStore.referenceTitle": "精确参考图库",
+  "referenceStore.noSelection": "请选择要编辑的图片",
+  "referenceStore.copyName": "{name} 副本",
+  "referenceStore.duplicate": "复制",
+  "referenceStore.duplicateError": "无法复制图片",
+  "referenceStore.deleteTitle": "要删除这张图片吗？",
+  "referenceStore.deleteDescription":
+    "将删除“{name}”及其已保存的编码。此操作无法撤销。",
+  "referenceStore.deleted": "已删除“{name}”",
+  "referenceStore.deleteError": "无法删除图片",
+
+  "generate.anlasConfirm.title": "本次生成会消耗 Anlas",
+  "generate.anlasConfirm.description":
+    "除图片本身的费用外，参考图还会增加约 {count} Anlas。要继续吗？",
+  "generate.anlasConfirm.pending": "正在计算本次生成的费用…",
+  "generate.anlasConfirm.encoding":
+    "Vibe 图编码：{count} Anlas，仅首次 — 之后可免费重复使用",
+  "generate.anlasConfirm.vibe": "超出免费 4 张的 Vibe：本次共 {count} Anlas",
+  "generate.anlasConfirm.precise": "精确参考图：本次共 {count} Anlas",
+  "generate.anlasConfirm.confirm": "生成",
+
+  "inpaint.title": "涂抹要重绘的部分",
+  "inpaint.description": "只重绘涂抹的部分，其余保持不变。",
+  "inpaint.section": "局部重绘 (inpaint)",
+  "inpaint.tool": "工具",
+  "inpaint.paint": "涂抹",
+  "inpaint.erase": "擦除",
+  "inpaint.brush": "画笔大小",
+  "inpaint.clear": "重新涂抹",
+  "inpaint.ready": "已就绪",
+  "inpaint.needMask": "请先涂抹一个区域",
+  "inpaint.save": "使用此蒙版",
+  "inpaint.edit": "编辑蒙版",
+  "inpaint.strength": "变化程度",
+  "inpaint.start": "重绘局部",
+  "inpaint.errorLoad": "无法打开这张图片",
+
+  "drop.title": "用这张图片做什么",
+  "drop.hint": "拖放图片即可在此使用",
+  "drop.i2i.title": "从这张图片重绘",
+  "drop.i2i.detail": "下次生成将以这张图片为起点，而不是噪声。",
+  "drop.prompt.title": "读取设置",
+  "drop.prompt.found": "文件中有 {count} 项设置",
+  "drop.prompt.none": "这张图片不含设置",
+  "drop.vibe.title": "用作 Vibe",
+  "drop.vibe.detail": "迁移整体氛围。编码需要 2 Anlas。",
+  "drop.reference.title": "用作精确参考",
+  "drop.reference.detail": "参考角色或画风。每张 5 Anlas。",
+  "drop.loaded": "已从图片读取 {count} 项设置",
+
+  "reference.i2i.title": "原图 (i2i)",
+  "reference.i2i.strength": "变化强度",
+  "reference.i2i.noise": "噪声",
+  "reference.mode.label": "参考类型",
+  "reference.mode.vibe": "Vibe 迁移",
+  "reference.mode.precise": "精确参考",
+  "reference.vibe.add": "添加 Vibe 图",
+  "reference.precise.add": "添加精确参考图",
+  "reference.atMax": "已达上限",
+  "reference.strength": "强度",
+  "reference.infoExtracted": "信息提取度",
+  "reference.fidelity": "忠实度",
+  "reference.type.character": "角色",
+  "reference.type.style": "画风",
+  "reference.type.characterStyle": "角色 + 画风",
+  "reference.warn.vibeEncode": "生成时编码会消耗 2 Anlas",
+  "reference.warn.precise": "精确参考图每张消耗 5 Anlas",
+  "reference.onlyV45": "精确参考仅支持 V4.5 系列模型",
+  "reference.noneOnV5": "V5 系列模型暂不支持 Vibe 和精确参考",
+  "reference.error.notImage": "请选择图片文件",
+  "reference.error.tooLarge": "图片大小需在 10 MB 以内",
+
+  "tag.searching": "搜索中…",
+  "tag.noResults": "未找到标签",
+  "tag.suggestions": "标签建议",
+  "tag.token": "token",
+  "tag.noTokens": "没有匹配的 token",
+  "image.copiedPrompt": "已复制提示词",
+  "image.copiedSeed": "已复制种子",
+
+  "generate.summary.steps": "{count} 步",
+  "generate.summary.seed": "种子 {value}",
+
+  "workspace.openPanel": "打开设置面板",
+  "workspace.closePanel": "关闭设置面板",
+
+  "generate.free": "免费",
+
+  "generate.error.noApiKey": "未设置 NovelAI API 密钥",
+  "generate.error.failed": "生成失败",
+};
+
+export const generate = { en, ja, zh };

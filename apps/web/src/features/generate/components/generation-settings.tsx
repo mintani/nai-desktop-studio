@@ -27,6 +27,11 @@ import {
   SIZE_OPTIONS,
   UC_PRESET_OPTIONS,
 } from "../constants";
+import {
+  supportsNoiseSchedule,
+  supportsTransparency,
+  supportsVarietyBoost,
+} from "../lib/build-request";
 import type {
   FormState,
   NoiseSchedule,
@@ -41,12 +46,14 @@ type Props = {
 
 /** Aspect-ratio preview shown inside each resolution button. */
 function SizePreview({ width, height }: { width: number; height: number }) {
-  const max = 20;
+  // The longest edge in rem, so the swatch grows with the root font size like
+  // the button around it.
+  const max = 1.25;
   const scale = max / Math.max(width, height);
   return (
     <span
-      className="border-current/40 block rounded-[2px] border"
-      style={{ width: width * scale, height: height * scale }}
+      className="border-current/40 block rounded-[0.125rem] border"
+      style={{ width: `${width * scale}rem`, height: `${height * scale}rem` }}
       aria-hidden
     />
   );
@@ -131,7 +138,7 @@ export function SizeField({ form, update }: Props) {
               onClick={() => update({ size: option.value })}
             >
               <SizePreview width={option.w} height={option.h} />
-              <span className="text-[10px] font-medium">
+              <span className="text-[0.625rem] font-medium">
                 {t(option.labelKey as MessageKey)}
               </span>
             </Button>
@@ -154,7 +161,7 @@ export function SizeField({ form, update }: Props) {
             width={usingOther ? current.w : 1024}
             height={usingOther ? current.h : 1024}
           />
-          <span className="text-[10px] font-medium">
+          <span className="text-[0.625rem] font-medium">
             {t("generate.size.other")}
           </span>
         </Button>
@@ -185,7 +192,7 @@ export function SizeField({ form, update }: Props) {
         </Select>
       )}
 
-      <p className="text-muted-foreground font-mono text-[10px] tabular-nums">
+      <p className="text-muted-foreground font-mono text-[0.625rem] tabular-nums">
         {current.w} × {current.h}
       </p>
     </div>
@@ -278,7 +285,14 @@ export function AdvancedSettings({ form, update }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* The noise schedule only exists up to V4.5; on V5 the sampler takes
+          the whole row rather than leaving a hole beside it. */}
+      <div
+        className={cn(
+          "grid gap-3",
+          supportsNoiseSchedule(form.model) && "sm:grid-cols-2"
+        )}
+      >
         <div className="space-y-1.5">
           <Label htmlFor="sampler">{t("generate.sampler")}</Label>
           <Select
@@ -309,31 +323,35 @@ export function AdvancedSettings({ form, update }: Props) {
           </Select>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="noise-schedule">{t("generate.noiseSchedule")}</Label>
-          <Select
-            value={form.noiseSchedule}
-            onValueChange={(value) => {
-              if (
-                typeof value === "string" &&
-                NOISE_SCHEDULE_OPTIONS.some((option) => option === value)
-              ) {
-                update({ noiseSchedule: value as NoiseSchedule });
-              }
-            }}
-          >
-            <SelectTrigger id="noise-schedule" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {NOISE_SCHEDULE_OPTIONS.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        {supportsNoiseSchedule(form.model) && (
+          <div className="space-y-1.5">
+            <Label htmlFor="noise-schedule">
+              {t("generate.noiseSchedule")}
+            </Label>
+            <Select
+              value={form.noiseSchedule}
+              onValueChange={(value) => {
+                if (
+                  typeof value === "string" &&
+                  NOISE_SCHEDULE_OPTIONS.some((option) => option === value)
+                ) {
+                  update({ noiseSchedule: value as NoiseSchedule });
+                }
+              }}
+            >
+              <SelectTrigger id="noise-schedule" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {NOISE_SCHEDULE_OPTIONS.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -375,16 +393,32 @@ export function AdvancedSettings({ form, update }: Props) {
             onCheckedChange={(quality) => update({ quality })}
           />
         </div>
-        <div className="flex items-center justify-between">
-          <Label htmlFor="variety-toggle" className="font-normal">
-            {t("generate.varietyBoost")}
-          </Label>
-          <Switch
-            id="variety-toggle"
-            checked={form.varietyBoost}
-            onCheckedChange={(varietyBoost) => update({ varietyBoost })}
-          />
-        </div>
+        {supportsVarietyBoost(form.model) && (
+          <div className="flex items-center justify-between">
+            <Label htmlFor="variety-toggle" className="font-normal">
+              {t("generate.varietyBoost")}
+            </Label>
+            <Switch
+              id="variety-toggle"
+              checked={form.varietyBoost}
+              onCheckedChange={(varietyBoost) => update({ varietyBoost })}
+            />
+          </div>
+        )}
+        {supportsTransparency(form.model) && (
+          <div className="flex items-center justify-between">
+            <Label htmlFor="transparent-toggle" className="font-normal">
+              {t("generate.transparentBackground")}
+            </Label>
+            <Switch
+              id="transparent-toggle"
+              checked={form.transparentBackground}
+              onCheckedChange={(transparentBackground) =>
+                update({ transparentBackground })
+              }
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -9,10 +9,12 @@ import {
   SMEA_DYN_MULTIPLIER,
   SMEA_MULTIPLIER,
   STEP_AREA_COEFFICIENT,
+  V5_COST_MULTIPLIER,
   VIBE_EXTRA_ANLAS,
   VIBE_FREE_COUNT,
 } from "./constants";
 import { buildGeneratePayload, resolveModel, resolveSize } from "./payload";
+import { isV5Model } from "./schemas";
 import { iterateStreamFrames } from "./sse";
 import type { StreamFrame } from "./sse";
 import { extractAllFilesFromZip, isZipPayload } from "./zip";
@@ -83,6 +85,15 @@ export type NovelAIClientOptions = {
   imageBase?: string;
   /** Base URL for the account API. Defaults to https://api.novelai.net */
   apiBase?: string;
+  /**
+   * Wraps every vibe encode this client performs — the exported encodeVibe and
+   * the ones made while building a generation payload. Encoding costs Anlas,
+   * so a host can slot a cache in front without this package knowing where or
+   * how the results are kept.
+   */
+  wrapEncodeVibe?: (
+    encode: (request: EncodeVibeBody) => Promise<string>
+  ) => (request: EncodeVibeBody) => Promise<string>;
 };
 
 /** Extract message from a JSON NovelAI error body, or the raw body otherwise. */
@@ -184,8 +195,9 @@ export function estimateAnlas(body: EstimateAnlasBody) {
   const baseCost = Math.ceil(
     AREA_COEFFICIENT * area + STEP_AREA_COEFFICIENT * area * steps
   );
+  const versionMultiplier = isV5Model(model) ? V5_COST_MULTIPLIER : 1;
   const perImageAnlas = Math.max(
-    Math.ceil(baseCost * multiplier * strengthFactor),
+    Math.ceil(baseCost * versionMultiplier * multiplier * strengthFactor),
     2
   );
 
@@ -195,9 +207,16 @@ export function estimateAnlas(body: EstimateAnlasBody) {
     );
   }
 
+  // Vibe surcharges exist on V4/V4.5 only. V3 predates vibes as billed here,
+  // and V5 has no vibe transfer at all, so the prefix check excludes both.
   const supportsV4Costs = model.startsWith("nai-diffusion-4");
+  // V5 sits outside Opus unlimited (it is battery-metered instead), so the
+  // free-sample discount never applies there. The estimate is what a
+  // generation costs once the battery is empty; the battery itself is not
+  // visible to the API.
   const opusDiscountApplied = Boolean(
     body.is_opus &&
+    !isV5Model(model) &&
     area <= LIGHTWEIGHT_OPUS_MAX_PIXELS &&
     steps <= LIGHTWEIGHT_OPUS_MAX_STEPS
   );
@@ -268,13 +287,14 @@ export function createNovelAIClient({
   apiKey,
   imageBase = NOVELAI_IMAGE_BASE,
   apiBase = NOVELAI_API_BASE,
+  wrapEncodeVibe,
 }: NovelAIClientOptions) {
   const headers = () => ({
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
   });
 
-  async function encodeVibe(request: EncodeVibeBody): Promise<string> {
+  async function rawEncodeVibe(request: EncodeVibeBody): Promise<string> {
     const response = await fetchWithRetry(`${imageBase}/ai/encode-vibe`, {
       method: "POST",
       headers: headers(),
@@ -285,6 +305,14 @@ export function createNovelAIClient({
 
     return Buffer.from(await response.arrayBuffer()).toString("base64");
   }
+
+  // Every encode this client performs goes through the wrapper: the exported
+  // encodeVibe and the ones made while building a generation payload alike.
+  // An encode is a pure function of its request, so there is no such thing as
+  // an encode that must not be served from a cache.
+  const encodeVibe = wrapEncodeVibe
+    ? wrapEncodeVibe(rawEncodeVibe)
+    : rawEncodeVibe;
 
   /**
    * Generate one or more images. Passes n_samples through unchanged, so a

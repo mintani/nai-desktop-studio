@@ -1,8 +1,5 @@
-import {
-  SUPPORTS_CHARACTERS_PREFIX,
-  SUPPORTS_REFERENCE_PREFIX,
-} from "../constants";
 import type { FormState, GenerateRequestBody } from "../types/generate";
+import { resolvePlacement } from "./placement";
 
 /**
  * An encoded vibe. Built once at the start of the batch and reused for every
@@ -10,12 +7,52 @@ import type { FormState, GenerateRequestBody } from "../types/generate";
  */
 export type EncodedVibe = { encoded: string; strength: number };
 
+/** V4 and up can send characters[]; V5 kept the same prompt structure. */
 export function supportsCharacters(model: string) {
-  return model.startsWith(SUPPORTS_CHARACTERS_PREFIX);
+  return (
+    model.startsWith("nai-diffusion-4") || model.startsWith("nai-diffusion-5")
+  );
 }
 
+/** Only V4.5-series models can use precise reference (director reference). */
 export function supportsReferences(model: string) {
-  return model.startsWith(SUPPORTS_REFERENCE_PREFIX);
+  return model.startsWith("nai-diffusion-4-5");
+}
+
+/** V5 does not support vibe transfer yet; every earlier model does. */
+export function supportsVibes(model: string) {
+  return !model.startsWith("nai-diffusion-5");
+}
+
+/** Only V5 models understand the transparency parameters. */
+export function supportsTransparency(model: string) {
+  return model.startsWith("nai-diffusion-5");
+}
+
+/**
+ * The model a run really uses. V5 Curated has no inpainting model, so the
+ * server sends its infills to V4.5 Curated, and the request has to keep to
+ * what that one takes.
+ */
+function runModel(form: FormState) {
+  return form.inpaint && form.model === "nai-diffusion-5-curated"
+    ? "nai-diffusion-4-5-curated"
+    : form.model;
+}
+
+/** V5 has no noise schedule; the official app drops the field for it. */
+export function supportsNoiseSchedule(model: string) {
+  return !model.startsWith("nai-diffusion-5");
+}
+
+/** Variety+ (skip_cfg_above_sigma) is not offered on V5. */
+export function supportsVarietyBoost(model: string) {
+  return !model.startsWith("nai-diffusion-5");
+}
+
+/** Whether the model can take reference images at all (vibe or precise). */
+export function supportsReferenceImages(model: string) {
+  return supportsVibes(model) || supportsReferences(model);
 }
 
 /**
@@ -30,6 +67,22 @@ function characterCaption(gender: string | null, prompt: string) {
     .map((part) => part.trim())
     .filter(Boolean)
     .join(", ");
+}
+
+/**
+ * The official V5 frontend prepares the Text: block (text rendering) from
+ * "quoted" prompt text; V4.5 needs the block written by hand. A hand-written
+ * block turns the automation off — that is the official behavior too.
+ */
+function withAutoTextBlock(prompt: string, model: string) {
+  if (!model.startsWith("nai-diffusion-5")) return prompt;
+  if (/(?:^|\n)Text:/.test(prompt)) return prompt;
+  const texts = [...prompt.matchAll(/"([^"\n]+)"/g)]
+    .map((match) => (match[1] ?? "").trim())
+    .filter(Boolean);
+  if (texts.length === 0) return prompt;
+  // Multiple pieces of text are separated by an empty line, per the docs.
+  return `${prompt}\nText: ${texts.join("\n\n")}`;
 }
 
 function parseSeed(value: string) {
@@ -69,49 +122,78 @@ export function buildGenerateRequest(
             ? { negative_prompt: character.negativePrompt.trim() }
             : {}),
           // Don't send it when no position is set (sending it turns on
-          // use_coords).
-          ...(character.position ? { position: character.position } : {}),
+          // use_coords). A free point snaps to its grid cell for models that
+          // only know the grid.
+          ...(character.position
+            ? { position: resolvePlacement(character.position, runModel(form)) }
+            : {}),
         }))
     : undefined;
 
   // Vibe and precise reference can't be combined, so include only one depending
   // on the mode.
-  const useVibes = form.referenceMode === "vibe" && encodedVibes.length > 0;
+  const useVibes =
+    form.referenceMode === "vibe" &&
+    encodedVibes.length > 0 &&
+    supportsVibes(form.model);
   const useReferences =
     form.referenceMode === "reference" &&
     form.references.length > 0 &&
     supportsReferences(form.model);
 
   return {
-    prompt: form.prompt.trim(),
+    prompt: withAutoTextBlock(form.prompt.trim(), form.model),
     ...(form.negativePrompt.trim()
       ? { negative_prompt: form.negativePrompt.trim() }
       : {}),
     model: form.model,
     size: form.size,
     sampler: form.sampler,
-    noise_schedule: form.noiseSchedule,
+    // The panel hides these on a model without them, but the form still holds
+    // a value, so the request leaves them out on the same condition.
+    ...(supportsNoiseSchedule(form.model)
+      ? { noise_schedule: form.noiseSchedule }
+      : {}),
     uc_preset: form.ucPreset,
     steps: form.steps,
     scale: form.scale,
     cfg_rescale: form.cfgRescale,
     ...(baseSeed === null ? {} : { seed: baseSeed + index }),
     quality: form.quality,
-    variety_boost: form.varietyBoost,
+    ...(supportsVarietyBoost(form.model)
+      ? { variety_boost: form.varietyBoost }
+      : {}),
+    // One switch drives both fields. straight_alpha only picks how the alpha
+    // channel is written (straight is the official app's default), and without
+    // the background tag that channel is opaque anyway, so the two travel
+    // together.
+    ...(form.transparentBackground && supportsTransparency(runModel(form))
+      ? { straight_alpha: true, tag_hint_transparent_background: true }
+      : {}),
     image_format: "png",
     batch_id: batchId,
     index,
     ...(nSamples === undefined ? {} : { n_samples: nSamples }),
     ...(characters && characters.length > 0 ? { characters } : {}),
-    ...(form.i2i
+    // One or the other. A mask means the run is an infill, which NovelAI does
+    // with a different model, so sending both would be rejected downstream.
+    ...(form.inpaint
       ? {
-          i2i: {
-            image: form.i2i.imageBase64,
-            strength: form.i2i.strength,
-            noise: form.i2i.noise,
+          inpaint: {
+            image: form.inpaint.imageBase64,
+            mask: form.inpaint.maskBase64,
+            strength: form.inpaint.strength,
           },
         }
-      : {}),
+      : form.i2i
+        ? {
+            i2i: {
+              image: form.i2i.imageBase64,
+              strength: form.i2i.strength,
+              noise: form.i2i.noise,
+            },
+          }
+        : {}),
     ...(useVibes
       ? {
           controlnet: {

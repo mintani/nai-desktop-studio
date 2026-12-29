@@ -1,6 +1,8 @@
 import type { FormState } from "./types/generate";
 
 export const MODEL_OPTIONS = [
+  { value: "nai-diffusion-5-full", label: "V5 Full" },
+  { value: "nai-diffusion-5-curated", label: "V5 Curated" },
   { value: "nai-diffusion-4-5-full", label: "V4.5 Full" },
   { value: "nai-diffusion-4-5-curated", label: "V4.5 Curated" },
   { value: "nai-diffusion-4-full", label: "V4 Full" },
@@ -62,11 +64,6 @@ export const UC_PRESET_OPTIONS = [
 
 export const N_SAMPLES_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
-/** Only V4-series models can send characters[]. */
-export const SUPPORTS_CHARACTERS_PREFIX = "nai-diffusion-4";
-/** Only V4.5-series models can use precise reference (director reference). */
-export const SUPPORTS_REFERENCE_PREFIX = "nai-diffusion-4-5";
-
 export const TAG_SEARCH_LIMIT = 15;
 
 export const POSITION_GRID = [
@@ -90,7 +87,9 @@ export const DEFAULT_CHARACTER = {
 export const INITIAL_FORM: FormState = {
   prompt: "",
   negativePrompt: "",
-  model: "nai-diffusion-4-5-full",
+  // Matches the server's DEFAULT_MODEL; the saved default replaces it the
+  // moment settings arrive (generate-workspace).
+  model: "nai-diffusion-5-full",
   size: "portrait",
   sampler: "k_euler_ancestral",
   noiseSchedule: "karras",
@@ -102,11 +101,14 @@ export const INITIAL_FORM: FormState = {
   nSamples: 1,
   quality: true,
   varietyBoost: false,
+  transparentBackground: false,
   characters: [],
   i2i: null,
+  inpaint: null,
   referenceMode: "vibe",
   vibes: [],
   references: [],
+  libraryReferenceIds: [],
 };
 
 /**
@@ -135,3 +137,19 @@ export const CATEGORY_LABELS: Record<number, string> = {
   12: "Species",
   14: "Meta",
 };
+
+/**
+ * The panel sections that can be set to start expanded.
+ *
+ * The prompt, size and count fields are not here: they are always visible, and
+ * a setting for something that cannot be closed would be a switch attached to
+ * nothing.
+ */
+export const PANEL_SECTIONS = [
+  { id: "template", labelKey: "generate.section.template" },
+  { id: "characters", labelKey: "generate.section.characters" },
+  { id: "reference", labelKey: "generate.section.reference" },
+  { id: "advanced", labelKey: "generate.section.advanced" },
+] as const;
+
+export type PanelSectionId = (typeof PANEL_SECTIONS)[number]["id"];

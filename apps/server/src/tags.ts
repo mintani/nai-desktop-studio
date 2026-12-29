@@ -1,8 +1,11 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { Elysia } from "elysia";
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
 import { z } from "zod";
+
+import { onInvalid } from "./http";
 
 interface IndexedTag {
   name: string;
@@ -134,17 +137,44 @@ function searchTags(tags: IndexedTag[], query: string, limit: number) {
     }));
 }
 
+let artistCounts: Promise<Map<string, number>> | null = null;
+
+/**
+ * Danbooru post counts by artist tag, lower-cased. What "how well known" an
+ * artist is comes down to in the one dataset the app already ships, so the
+ * analysis can tell a name with fifty posts from one with five thousand.
+ */
+export function artistPostCounts(): Promise<Map<string, number>> {
+  if (!artistCounts) {
+    const loading = loadTags().then((tags) => {
+      const counts = new Map<string, number>();
+      for (const tag of tags) {
+        if (!tag.isArtist) continue;
+        const key = tag.name.toLowerCase();
+        counts.set(key, Math.max(counts.get(key) ?? 0, tag.count));
+      }
+      // An unreadable tag list loads as empty; keeping that would hide every
+      // artist behind the post-count filter until the process restarts.
+      if (counts.size === 0 && artistCounts === loading) artistCounts = null;
+      return counts;
+    });
+    artistCounts = loading;
+  }
+  return artistCounts;
+}
+
 const searchQuerySchema = z.object({
   q: z.string().min(1).max(50),
   limit: z.coerce.number().int().min(1).max(50).optional(),
 });
 
-export const tagsRouter = new Elysia({ prefix: "/tags" }).get(
+export const tagsRouter = new Hono().get(
   "/search",
-  async ({ query }) => {
+  zValidator("query", searchQuerySchema, onInvalid),
+  async (c) => {
+    const { q, limit } = c.req.valid("query");
     const allTags = await loadTags();
-    const results = searchTags(allTags, query.q, query.limit ?? 20);
-    return { query: query.q, results, total: results.length };
-  },
-  { query: searchQuerySchema }
+    const results = searchTags(allTags, q, limit ?? 20);
+    return c.json({ query: q, results, total: results.length });
+  }
 );

@@ -10,6 +10,7 @@ import type {
   AdhocReference,
   AdhocVibe,
   I2iSource,
+  InpaintSource,
   ReferenceMode,
 } from "./reference";
 
@@ -19,11 +20,20 @@ export type Sampler = (typeof SAMPLER_OPTIONS)[number];
 export type NoiseSchedule = (typeof NOISE_SCHEDULE_OPTIONS)[number];
 export type UcPreset = (typeof UC_PRESET_OPTIONS)[number]["value"];
 
+/**
+ * A free placement on the frame, in 0-1 fractions of its width and height.
+ * Only V5 models take it as-is; older models snap it to the 5x5 grid.
+ */
+export type PlacementPoint = { x: number; y: number };
+
 export type CharacterData = {
   prompt: string;
   negativePrompt: string;
-  /** A1..E5 placement preset. null sends no position and lets NovelAI decide. */
-  position: string | null;
+  /**
+   * A1..E5 placement preset or a free point (V5). null sends no position and
+   * lets NovelAI decide.
+   */
+  position: string | PlacementPoint | null;
   /** Prepended to this character's caption at send time. Null adds nothing. */
   gender: CharacterGender | null;
   enabled: boolean;
@@ -46,11 +56,20 @@ export type FormState = {
   nSamples: number;
   quality: boolean;
   varietyBoost: boolean;
+  /** V5-only transparent output. Ignored (not sent) on earlier models. */
+  transparentBackground: boolean;
   characters: CharacterData[];
   i2i: I2iSource | null;
+  /** Set instead of i2i: NovelAI cannot run both in one request. */
+  inpaint: InpaintSource | null;
   referenceMode: ReferenceMode;
   vibes: AdhocVibe[];
   references: AdhocReference[];
+  /**
+   * Saved reference entries picked for this run. Held as ids: the image and the
+   * encode stay on the server, so a run carries only the choice.
+   */
+  libraryReferenceIds: string[];
 };
 
 /**
@@ -63,14 +82,19 @@ export type GenerateRequestBody = {
   model: ImageModel;
   size: SizePreset;
   sampler: Sampler;
-  noise_schedule: NoiseSchedule;
+  /** Left out on V5, which has no noise schedule. */
+  noise_schedule?: NoiseSchedule;
   uc_preset: UcPreset;
   steps: number;
   scale: number;
   cfg_rescale: number;
   seed?: number;
   quality: boolean;
-  variety_boost: boolean;
+  /** Left out on V5, which has no Variety+. */
+  variety_boost?: boolean;
+  /** V5-only: emit a straight alpha channel. Sent together with the hint. */
+  straight_alpha?: boolean;
+  tag_hint_transparent_background?: boolean;
   image_format: "png";
   batch_id: string;
   index: number;
@@ -79,12 +103,17 @@ export type GenerateRequestBody = {
   characters?: {
     prompt: string;
     negative_prompt?: string;
-    position?: string;
+    position?: string | PlacementPoint;
   }[];
   i2i?: {
     image: string;
     strength: number;
     noise: number;
+  };
+  inpaint?: {
+    image: string;
+    mask: string;
+    strength: number;
   };
   controlnet?: {
     images: {

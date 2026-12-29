@@ -3,11 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useMemo } from "react";
 
+import { useReferences } from "@/features/reference-library/hooks/queries";
 import { useSettings } from "@/features/settings/hooks/queries";
 import { useT } from "@/i18n/provider";
 
 import { estimateAnlas } from "../lib/api";
-import { supportsReferences } from "../lib/build-request";
+import { supportsReferences, supportsVibes } from "../lib/build-request";
 import type { FormState } from "../types/generate";
 
 /**
@@ -18,7 +19,26 @@ import type { FormState } from "../types/generate";
 export function useAnlasEstimate(form: FormState, imageCount?: number) {
   const t = useT();
   const { data: settings } = useSettings();
+  const { references } = useReferences();
   const isOpus = settings?.plan === "opus";
+
+  // Library entries count towards the vibe total, but only the ones with no
+  // stored encode still cost the 2 Anlas — that is the whole point of saving
+  // them, so the figure on the button has to show it.
+  const picked = form.libraryReferenceIds.flatMap((id) => {
+    const found = references.find((entry) => entry.id === id);
+    return found && found.kind === form.referenceMode ? [found] : [];
+  });
+  // On a model with no vibe support (V5) nothing vibe-related is sent or
+  // encoded, so none of it may reach the figure on the button.
+  const vibesActive =
+    form.referenceMode === "vibe" && supportsVibes(form.model);
+  const libraryVibes = vibesActive ? picked.length : 0;
+  const libraryUncached = vibesActive
+    ? picked.filter((entry) => entry.encodedAt === null).length
+    : 0;
+  const libraryReferences =
+    form.referenceMode === "reference" ? picked.length : 0;
   const mode = settings?.generationMode ?? "queue";
 
   // useDeferredValue compares by reference identity, so passing a new object
@@ -32,10 +52,11 @@ export function useAnlasEstimate(form: FormState, imageCount?: number) {
       // A batch run covers several scenes, so the number of images is not
       // form.nSamples but scenes x nSamples. The caller knows the scene count.
       nSamples: imageCount ?? form.nSamples,
-      vibeCount: form.referenceMode === "vibe" ? form.vibes.length : 0,
+      vibeCount: vibesActive ? form.vibes.length + libraryVibes : 0,
+      uncachedVibeCount: vibesActive ? form.vibes.length + libraryUncached : 0,
       referenceCount:
         form.referenceMode === "reference" && supportsReferences(form.model)
-          ? form.references.length
+          ? form.references.length + libraryReferences
           : 0,
       i2iStrength: form.i2i?.strength ?? null,
       isOpus,
@@ -48,8 +69,12 @@ export function useAnlasEstimate(form: FormState, imageCount?: number) {
       form.nSamples,
       imageCount,
       form.referenceMode,
+      vibesActive,
       form.vibes.length,
       form.references.length,
+      libraryVibes,
+      libraryUncached,
+      libraryReferences,
       form.i2i?.strength,
       isOpus,
       mode,
@@ -71,9 +96,11 @@ export function useAnlasEstimate(form: FormState, imageCount?: number) {
         n_samples: deferred.mode === "alternate" ? deferred.nSamples : 1,
         character_reference_count: deferred.referenceCount,
         vibe_reference_count: deferred.vibeCount,
-        // An ad-hoc vibe is encoded once per batch, so always count it as
-        // uncached.
-        uncached_vibe_count: deferred.vibeCount,
+        // A panel image is counted as uncached here even though the server
+        // may hold its encode — checking would cost a request per keystroke.
+        // The button may overstate; the confirm dialog, which opens before
+        // anything is spent, asks the cache and shows the exact figure.
+        uncached_vibe_count: deferred.uncachedVibeCount,
         // Opus makes small generations free, which changes the number shown on
         // the generate button.
         is_opus: deferred.isOpus,
@@ -83,8 +110,6 @@ export function useAnlasEstimate(form: FormState, imageCount?: number) {
       }),
   });
 
-  // In queue mode each image is its own request, so the per-request cost repeats
-  // for every image. Vibe encoding is charged once for the batch, not per image.
   const total = query.data
     ? deferred.mode === "alternate"
       ? query.data.total_anlas

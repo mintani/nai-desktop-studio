@@ -1,4 +1,5 @@
 import type { Locale } from "../locale";
+import { analysis } from "./analysis";
 import { characters } from "./characters";
 import { common } from "./common";
 import { generate } from "./generate";
@@ -8,11 +9,12 @@ import { styles } from "./styles";
 import { viewer } from "./viewer";
 
 /**
- * English is the source of truth. Each bundle types its Japanese side against
- * its English keys, so a missing translation is a type error, not a silent
- * fallback at runtime.
+ * English is the source of truth. Each bundle types its other languages
+ * against its English keys, so a missing translation is a type error, not a
+ * silent fallback at runtime.
  */
 export type MessageKey =
+  | keyof (typeof analysis)["en"]
   | keyof (typeof characters)["en"]
   | keyof (typeof common)["en"]
   | keyof (typeof generate)["en"]
@@ -22,6 +24,7 @@ export type MessageKey =
   | keyof (typeof viewer)["en"];
 
 const bundles = [
+  analysis,
   characters,
   common,
   generate,
@@ -34,4 +37,5 @@ const bundles = [
 export const messages: Record<Locale, Record<string, string>> = {
   en: Object.assign({}, ...bundles.map((bundle) => bundle.en)),
   ja: Object.assign({}, ...bundles.map((bundle) => bundle.ja)),
+  zh: Object.assign({}, ...bundles.map((bundle) => bundle.zh)),
 };

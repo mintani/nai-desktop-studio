@@ -10,15 +10,25 @@ import { ScrollArea } from "@nai-desktop-studio/ui/components/scroll-area";
 import { Separator } from "@nai-desktop-studio/ui/components/separator";
 import { cn } from "@nai-desktop-studio/ui/lib/utils";
 import { ChevronDown, Loader2, Square, WandSparkles } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { SegmentedControl } from "@/components/segmented-control";
+import { useSettings } from "@/features/settings/hooks/queries";
 import { useT } from "@/i18n/provider";
 
-import { aspectOfSize, SUPPORTS_CHARACTERS_PREFIX } from "../constants";
+import { aspectOfSize } from "../constants";
+import type { PanelSectionId } from "../constants";
+import {
+  supportsCharacters as modelSupportsCharacters,
+  supportsReferences,
+  supportsVibes,
+} from "../lib/build-request";
+import { supportsFreePlacement } from "../lib/placement";
 import type { FormState, GenerationMode } from "../types/generate";
 import type { TemplateSelection } from "../types/template";
 import { CharactersSection } from "./characters-section";
+import { I2iSection } from "./i2i-section";
+import { InpaintSection } from "./inpaint-section";
 import {
   AdvancedSettings,
   CountField,
@@ -46,13 +56,20 @@ function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
+  // The setting arrives a moment after the first paint, and can change while
+  // the panel is on screen. Follow it both times. A section opened by hand
+  // stays open, because only a change to the setting runs this again.
+  useEffect(() => {
+    setOpen(defaultOpen);
+  }, [defaultOpen]);
+
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger className="font-display flex w-full items-center justify-between py-2 text-left">
         <span className="flex items-center gap-2 text-xs font-medium">
           {title}
           {badge && (
-            <span className="bg-muted text-muted-foreground rounded-pill px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+            <span className="bg-muted text-muted-foreground rounded-pill px-1.5 py-0.5 font-mono text-[0.625rem] tabular-nums">
               {badge}
             </span>
           )}
@@ -84,6 +101,8 @@ type Props = {
   anlasText: string | null;
   onGenerate: () => void;
   onCancel: () => void;
+  /** Reopens the mask editor for the image already set for a partial redraw. */
+  onEditMask: () => void;
 };
 
 /**
@@ -104,14 +123,25 @@ export function GeneratePanel({
   anlasText,
   onGenerate,
   onCancel,
+  onEditMask,
 }: Props) {
   const t = useT();
+  // Only what this run will send. The form keeps vibes and references across a
+  // model switch, but a badge counting images the model cannot take would
+  // promise something the run does not do.
+  const vibesSent = form.referenceMode === "vibe" && supportsVibes(form.model);
+  const referencesSent =
+    form.referenceMode === "reference" && supportsReferences(form.model);
   const referenceCount =
-    (form.i2i ? 1 : 0) +
-    (form.referenceMode === "vibe"
-      ? form.vibes.length
-      : form.references.length);
-  const supportsCharacters = form.model.startsWith(SUPPORTS_CHARACTERS_PREFIX);
+    (vibesSent ? form.vibes.length : 0) +
+    (referencesSent ? form.references.length : 0);
+  const supportsCharacters = modelSupportsCharacters(form.model);
+  const { data: settings } = useSettings();
+  const openSections = settings?.openSections;
+  const startsOpen = useCallback(
+    (id: PanelSectionId) => openSections?.includes(id) ?? false,
+    [openSections]
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -138,16 +168,37 @@ export function GeneratePanel({
               hand-written character list would be two more sources of truth
               for the same thing. */}
           {mode === "batch" ? (
-            <Section title={t("generate.section.template")} defaultOpen>
+            <Section
+              title={t("generate.section.template")}
+              defaultOpen={startsOpen("template")}
+            >
               <TemplateSection
                 selection={templateSelection}
                 onSelectionChange={onTemplateSelectionChange}
                 perScene={form.nSamples}
                 aspect={aspectOfSize(form.size)}
+                freeform={supportsFreePlacement(form.model)}
               />
             </Section>
           ) : (
             <PromptSection form={form} update={update} />
+          )}
+
+          {/* Keyed by the image: the sliders hold local state, and a new source
+              starts from its own values. */}
+          {form.i2i && (
+            <I2iSection
+              key={form.i2i.previewUrl}
+              i2i={form.i2i}
+              update={update}
+            />
+          )}
+          {form.inpaint && (
+            <InpaintSection
+              inpaint={form.inpaint}
+              update={update}
+              onEditMask={onEditMask}
+            />
           )}
 
           <SizeField form={form} update={update} />
@@ -158,6 +209,7 @@ export function GeneratePanel({
           {mode === "normal" && supportsCharacters && (
             <Section
               title={t("generate.section.characters")}
+              defaultOpen={startsOpen("characters")}
               badge={
                 form.characters.length > 0
                   ? String(form.characters.length)
@@ -168,18 +220,23 @@ export function GeneratePanel({
                 characters={form.characters}
                 update={update}
                 aspect={aspectOfSize(form.size)}
+                freeform={supportsFreePlacement(form.model)}
               />
             </Section>
           )}
 
           <Section
             title={t("generate.section.reference")}
+            defaultOpen={startsOpen("reference")}
             badge={referenceCount > 0 ? String(referenceCount) : undefined}
           >
             <ReferenceSettings form={form} update={update} />
           </Section>
 
-          <Section title={t("generate.section.advanced")}>
+          <Section
+            title={t("generate.section.advanced")}
+            defaultOpen={startsOpen("advanced")}
+          >
             <AdvancedSettings form={form} update={update} />
           </Section>
         </div>
@@ -209,7 +266,7 @@ export function GeneratePanel({
               <WandSparkles className="size-4" />
               {t("generate.run")}
             </span>
-            <span className="font-mono text-[10px] font-semibold tabular-nums opacity-80">
+            <span className="font-mono text-[0.625rem] font-semibold tabular-nums opacity-80">
               {anlasText ?? <Loader2 className="size-3 animate-spin" />}
             </span>
           </Button>

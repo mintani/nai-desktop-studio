@@ -18,9 +18,12 @@ import {
   Download,
   Hash,
   Info,
+  Paintbrush,
+  ScanSearch,
   Trash2,
   X,
 } from "lucide-react";
+import { ScrollArea } from "@nai-desktop-studio/ui/components/scroll-area";
 
 type Props = {
   /** Set to page through. currentId must be contained in this array. */
@@ -34,7 +37,9 @@ type Props = {
   onDownload: (image: GeneratedImage) => void;
   onCopyPrompt: (image: GeneratedImage) => void;
   onCopySeed: (image: GeneratedImage) => void;
+  onAnalyze: (image: GeneratedImage) => void;
   onDelete: (image: GeneratedImage) => void;
+  onInpaint: (image: GeneratedImage) => void;
 };
 
 // Controls over the overlay are unified as semi-transparent white buttons (a
@@ -51,7 +56,9 @@ export function ImageLightbox({
   onDownload,
   onCopyPrompt,
   onCopySeed,
+  onAnalyze,
   onDelete,
+  onInpaint,
 }: Props) {
   const { t, locale } = useI18n();
   const index = images.findIndex((img) => img.id === currentId);
@@ -286,7 +293,7 @@ export function ImageLightbox({
       </button>
 
       {images.length > 1 && (
-        <span className="absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white/90 tabular-nums">
+        <span className="absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-xs font-medium text-white/90 tabular-nums">
           {index + 1} / {images.length}
         </span>
       )}
@@ -361,21 +368,23 @@ export function ImageLightbox({
         <div className="absolute top-14 left-3 z-10 max-w-sm rounded-lg bg-black/70 p-3 text-xs text-white/90 backdrop-blur">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-white/60">{t("viewer.info.prompt")}</dt>
-            <dd className="max-h-24 overflow-y-auto break-words whitespace-pre-wrap">
-              {current.prompt || "—"}
+            <dd className="break-words whitespace-pre-wrap">
+              <ScrollArea className="max-h-24">
+                {current.prompt || "—"}
+              </ScrollArea>
             </dd>
             <dt className="text-white/60">{t("viewer.info.model")}</dt>
             <dd>{current.model}</dd>
             <dt className="text-white/60">{t("viewer.info.size")}</dt>
-            <dd className="tabular-nums">
+            <dd className="font-mono tabular-nums">
               {current.width}×{current.height}
             </dd>
             <dt className="text-white/60">{t("viewer.info.seed")}</dt>
-            <dd className="tabular-nums">{current.seed}</dd>
+            <dd className="font-mono tabular-nums">{current.seed}</dd>
             <dt className="text-white/60">{t("viewer.info.steps")}</dt>
-            <dd className="tabular-nums">{current.steps}</dd>
+            <dd className="font-mono tabular-nums">{current.steps}</dd>
             <dt className="text-white/60">{t("viewer.info.scale")}</dt>
-            <dd className="tabular-nums">{current.scale}</dd>
+            <dd className="font-mono tabular-nums">{current.scale}</dd>
             <dt className="text-white/60">{t("viewer.info.sampler")}</dt>
             <dd>{current.sampler}</dd>
             <dt className="text-white/60">{t("viewer.info.createdAt")}</dt>
@@ -423,6 +432,18 @@ export function ImageLightbox({
         </button>
         <button
           type="button"
+          className={CTRL}
+          title={t("analysis.action")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAnalyze(current);
+          }}
+        >
+          <ScanSearch className="size-5" aria-hidden />
+          <span className="sr-only">{t("analysis.action")}</span>
+        </button>
+        <button
+          type="button"
           className={cn(CTRL, showInfo && "bg-white/20")}
           title={`${t("viewer.action.info")} (i)`}
           aria-pressed={showInfo}
@@ -433,6 +454,18 @@ export function ImageLightbox({
         >
           <Info className="size-5" aria-hidden />
           <span className="sr-only">{t("viewer.action.info")}</span>
+        </button>
+        <button
+          type="button"
+          className={CTRL}
+          title={t("inpaint.start")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInpaint(current);
+          }}
+        >
+          <Paintbrush className="size-5" aria-hidden />
+          <span className="sr-only">{t("inpaint.start")}</span>
         </button>
         <button
           type="button"

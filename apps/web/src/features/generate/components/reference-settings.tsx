@@ -1,6 +1,11 @@
 "use client";
 
+import {
+  MAX_CHARACTER_REFERENCES,
+  MAX_VIBE_REFERENCES,
+} from "@nai-desktop-studio/novelai/constants";
 import { Button } from "@nai-desktop-studio/ui/components/button";
+import { cn } from "@nai-desktop-studio/ui/lib/utils";
 import {
   Select,
   SelectContent,
@@ -8,21 +13,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nai-desktop-studio/ui/components/select";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Library, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { LabeledSlider } from "@/components/labeled-slider";
 import { SegmentedControl } from "@/components/segmented-control";
+import { ReferenceManagerDialog } from "@/features/reference-library/components/reference-manager-dialog";
+import { ReferencePickerDialog } from "@/features/reference-library/components/reference-picker-dialog";
+import { referenceImageUrl } from "@/features/reference-library/lib/api";
+import { useReferences } from "@/features/reference-library/hooks/queries";
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 
 import { readImageFile } from "../lib/image-file";
-import { supportsReferences } from "../lib/build-request";
+import { pickedLibraryReferences } from "../lib/library-references";
+import {
+  supportsReferenceImages,
+  supportsReferences,
+} from "../lib/build-request";
 import type { FormState } from "../types/generate";
 import {
-  MAX_REFERENCES,
-  MAX_VIBES,
   REFERENCE_TYPE_LABEL_KEYS,
   REFERENCE_TYPES,
   type AdhocReference,
@@ -35,8 +46,6 @@ const DEFAULT_VIBE_STRENGTH = 0.6;
 const DEFAULT_VIBE_INFO_EXTRACTED = 0.7;
 const DEFAULT_REFERENCE_STRENGTH = 1;
 const DEFAULT_REFERENCE_FIDELITY = 1;
-const DEFAULT_I2I_STRENGTH = 0.7;
-const DEFAULT_I2I_NOISE = 0;
 
 function randomId() {
   return `ref-${crypto.randomUUID()}`;
@@ -235,94 +244,39 @@ function ReferenceRow({
   );
 }
 
-function I2iRow({
-  i2i,
-  onUpdate,
-  onRemove,
-}: {
-  i2i: NonNullable<FormState["i2i"]>;
-  onUpdate: (patch: Partial<NonNullable<FormState["i2i"]>>) => void;
-  onRemove: () => void;
-}) {
-  const t = useT();
-  const [strength, setStrength] = useState(i2i.strength);
-  const [noise, setNoise] = useState(i2i.noise);
-
-  return (
-    <div className="flex items-start gap-2 rounded border p-2">
-      <img
-        src={i2i.previewUrl}
-        alt=""
-        className="size-12 shrink-0 rounded object-cover"
-        decoding="async"
-      />
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex justify-end">
-          <RemoveButton onClick={onRemove} />
-        </div>
-        <LabeledSlider
-          label={t("reference.i2i.strength")}
-          value={strength}
-          min={0.01}
-          max={0.99}
-          step={0.01}
-          onChange={setStrength}
-          onCommit={(value) => onUpdate({ strength: value })}
-          format={(value) => value.toFixed(2)}
-        />
-        <LabeledSlider
-          label={t("reference.i2i.noise")}
-          value={noise}
-          min={0}
-          max={0.99}
-          step={0.01}
-          onChange={setNoise}
-          onCommit={(value) => onUpdate({ noise: value })}
-          format={(value) => value.toFixed(2)}
-        />
-      </div>
-    </div>
-  );
-}
-
 type Props = {
   form: Pick<
     FormState,
-    "model" | "i2i" | "referenceMode" | "vibes" | "references"
+    "model" | "referenceMode" | "vibes" | "references" | "libraryReferenceIds"
   >;
   update: (patch: Partial<FormState>) => void;
 };
 
 /**
  * Reference-related settings. Per NovelAI's spec, vibe and precise reference
- * can't be combined in the same generation, so tabs make them exclusive. i2i is
- * a separate track that transforms the source image directly, so it can be used
- * alongside either.
+ * can't be combined in the same generation, so tabs make them exclusive.
+ *
+ * The source image for i2i is not here: it is the picture being redrawn, not
+ * something a reference is taken from, and it has its own place under the
+ * prompt.
  */
 export function ReferenceSettings({ form, update }: Props) {
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [storeOpen, setStoreOpen] = useState(false);
+  const { references } = useReferences();
+  const picked = pickedLibraryReferences(form, references);
   const t = useT();
   const referenceAvailable = supportsReferences(form.model);
-
-  async function handlePickI2i(file: File) {
-    const read = await readImageFile(file);
-    if (!read.ok) {
-      toast.error(
-        read.reason === "not-image"
-          ? t("reference.error.notImage")
-          : t("reference.error.tooLarge")
-      );
-      return;
-    }
-    if (form.i2i) URL.revokeObjectURL(form.i2i.previewUrl);
-    update({
-      i2i: {
-        previewUrl: read.previewUrl,
-        imageBase64: read.imageBase64,
-        strength: DEFAULT_I2I_STRENGTH,
-        noise: DEFAULT_I2I_NOISE,
-      },
-    });
-  }
+  // One request carries one set of reference images, so what was dropped in
+  // here and what was chosen from the library fill the same allowance.
+  const inUse =
+    (form.referenceMode === "vibe" ? form.vibes : form.references).length +
+    picked.length;
+  const limit =
+    form.referenceMode === "vibe"
+      ? MAX_VIBE_REFERENCES
+      : MAX_CHARACTER_REFERENCES;
+  const atMax = inUse >= limit;
 
   async function handleAddVibe(file: File) {
     const read = await readImageFile(file);
@@ -391,116 +345,177 @@ export function ReferenceSettings({ form, update }: Props) {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-2">
-        <h4 className="text-muted-foreground text-[11px] font-medium">
-          {t("reference.i2i.title")}
-        </h4>
-        {form.i2i ? (
-          <I2iRow
-            i2i={form.i2i}
-            onUpdate={(patch) =>
-              form.i2i && update({ i2i: { ...form.i2i, ...patch } })
-            }
-            onRemove={() => {
-              if (form.i2i) URL.revokeObjectURL(form.i2i.previewUrl);
-              update({ i2i: null });
-            }}
-          />
-        ) : (
-          <AddImageButton
-            label={t("reference.i2i.pick")}
-            onPick={handlePickI2i}
-          />
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <SegmentedControl
-          label={t("reference.mode.label")}
-          value={form.referenceMode}
-          options={[
-            { value: "vibe", label: t("reference.mode.vibe") },
-            {
-              value: "reference",
-              label: t("reference.mode.precise"),
-              disabled: !referenceAvailable,
-            },
-          ]}
-          onChange={(referenceMode: ReferenceMode) => update({ referenceMode })}
-        />
-
-        {!referenceAvailable && (
-          <p className="text-muted-foreground text-[10px] leading-tight">
-            {t("reference.onlyV45")}
+      {/* V5 takes no reference images at all yet, so the whole vibe / precise
+          block folds into one line saying so. */}
+      {!supportsReferenceImages(form.model) ? (
+        <section className="space-y-2">
+          <h4 className="text-muted-foreground text-[0.6875rem] font-medium">
+            {t("reference.mode.label")}
+          </h4>
+          <p className="text-muted-foreground text-[0.625rem] leading-tight">
+            {t("reference.noneOnV5")}
           </p>
-        )}
+        </section>
+      ) : (
+        <section className="space-y-2">
+          <SegmentedControl
+            label={t("reference.mode.label")}
+            value={form.referenceMode}
+            options={[
+              { value: "vibe", label: t("reference.mode.vibe") },
+              {
+                value: "reference",
+                label: t("reference.mode.precise"),
+                disabled: !referenceAvailable,
+              },
+            ]}
+            onChange={(referenceMode: ReferenceMode) =>
+              update({ referenceMode })
+            }
+          />
 
-        {form.referenceMode === "vibe" ? (
-          <div className="space-y-2">
-            {form.vibes.length > 0 && (
-              <ul className="space-y-2">
-                {form.vibes.map((vibe) => (
-                  <VibeRow
-                    key={vibe.id}
-                    vibe={vibe}
-                    onUpdate={(patch) =>
-                      update({
-                        vibes: form.vibes.map((item) =>
-                          item.id === vibe.id ? { ...item, ...patch } : item
-                        ),
-                      })
-                    }
-                    onRemove={() => removeVibe(vibe.id)}
-                  />
+          {!referenceAvailable && (
+            <p className="text-muted-foreground text-[0.625rem] leading-tight">
+              {t("reference.onlyV45")}
+            </p>
+          )}
+
+          {form.referenceMode === "vibe" ? (
+            <div className="space-y-2">
+              {form.vibes.length > 0 && (
+                <ul className="space-y-2">
+                  {form.vibes.map((vibe) => (
+                    <VibeRow
+                      key={vibe.id}
+                      vibe={vibe}
+                      onUpdate={(patch) =>
+                        update({
+                          vibes: form.vibes.map((item) =>
+                            item.id === vibe.id ? { ...item, ...patch } : item
+                          ),
+                        })
+                      }
+                      onRemove={() => removeVibe(vibe.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+              <AddImageButton
+                label={atMax ? t("reference.atMax") : t("reference.vibe.add")}
+                disabled={atMax}
+                onPick={handleAddVibe}
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {form.references.length > 0 && (
+                <ul className="space-y-2">
+                  {form.references.map((reference) => (
+                    <ReferenceRow
+                      key={reference.id}
+                      reference={reference}
+                      onUpdate={(patch) =>
+                        update({
+                          references: form.references.map((item) =>
+                            item.id === reference.id
+                              ? { ...item, ...patch }
+                              : item
+                          ),
+                        })
+                      }
+                      onRemove={() => removeReference(reference.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+              <AddImageButton
+                label={
+                  atMax ? t("reference.atMax") : t("reference.precise.add")
+                }
+                disabled={!referenceAvailable || atMax}
+                onPick={handleAddReference}
+              />
+            </div>
+          )}
+          {/* Saved references. Separate from the images added above because
+            these keep their encode: picking one again costs nothing, while a
+            fresh drop pays 2 Anlas every run. */}
+          <div className="space-y-1.5 border-t pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-between rounded-sm! px-2 font-normal"
+              onClick={() => setLibraryOpen(true)}
+            >
+              <span
+                className={cn(
+                  "truncate",
+                  picked.length === 0 && "text-muted-foreground"
+                )}
+              >
+                {picked.length > 0
+                  ? t("referenceLibrary.picked", { count: picked.length })
+                  : t("referenceLibrary.open")}
+              </span>
+              <Library className="text-muted-foreground shrink-0" aria-hidden />
+            </Button>
+            {picked.length > 0 && (
+              <ul className="flex flex-wrap gap-1">
+                {picked.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="bg-muted flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-0.5 pl-1.5 text-[0.625rem]"
+                  >
+                    <img
+                      src={referenceImageUrl(entry.id)}
+                      alt=""
+                      className="size-4 shrink-0 rounded-full object-cover"
+                    />
+                    <span className="truncate">{entry.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-muted-foreground hover:text-destructive size-4"
+                      title={t("generate.character.remove")}
+                      onClick={() =>
+                        update({
+                          libraryReferenceIds: form.libraryReferenceIds.filter(
+                            (id) => id !== entry.id
+                          ),
+                        })
+                      }
+                    >
+                      <X className="size-2.5" aria-hidden />
+                      <span className="sr-only">
+                        {t("generate.character.remove")}
+                      </span>
+                    </Button>
+                  </li>
                 ))}
               </ul>
             )}
-            <AddImageButton
-              label={
-                form.vibes.length >= MAX_VIBES
-                  ? t("reference.atMax")
-                  : t("reference.vibe.add")
-              }
-              disabled={form.vibes.length >= MAX_VIBES}
-              onPick={handleAddVibe}
-            />
           </div>
-        ) : (
-          <div className="space-y-2">
-            {form.references.length > 0 && (
-              <ul className="space-y-2">
-                {form.references.map((reference) => (
-                  <ReferenceRow
-                    key={reference.id}
-                    reference={reference}
-                    onUpdate={(patch) =>
-                      update({
-                        references: form.references.map((item) =>
-                          item.id === reference.id
-                            ? { ...item, ...patch }
-                            : item
-                        ),
-                      })
-                    }
-                    onRemove={() => removeReference(reference.id)}
-                  />
-                ))}
-              </ul>
-            )}
-            <AddImageButton
-              label={
-                form.references.length >= MAX_REFERENCES
-                  ? t("reference.atMax")
-                  : t("reference.precise.add")
-              }
-              disabled={
-                !referenceAvailable || form.references.length >= MAX_REFERENCES
-              }
-              onPick={handleAddReference}
-            />
-          </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      <ReferencePickerDialog
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        kind={form.referenceMode}
+        remaining={Math.max(limit - inUse, 0)}
+        selectedIds={form.libraryReferenceIds}
+        onSelectedChange={(libraryReferenceIds) =>
+          update({ libraryReferenceIds })
+        }
+        onManage={() => setStoreOpen(true)}
+      />
+      <ReferenceManagerDialog
+        open={storeOpen}
+        onOpenChange={setStoreOpen}
+        kind={form.referenceMode}
+      />
     </div>
   );
 }

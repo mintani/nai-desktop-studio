@@ -8,6 +8,8 @@ import {
   Download,
   Hash,
   Loader2,
+  Paintbrush,
+  ScanSearch,
   Trash2,
 } from "lucide-react";
 import { Button } from "@nai-desktop-studio/ui/components/button";
@@ -33,7 +35,9 @@ type Props = {
   onDownload: (image: GeneratedImage) => void;
   onCopyPrompt: (image: GeneratedImage) => void;
   onCopySeed: (image: GeneratedImage) => void;
+  onAnalyze: (image: GeneratedImage) => void;
   onDelete: (image: GeneratedImage) => void;
+  onInpaint: (image: GeneratedImage) => void;
 };
 
 // Carousel slide width (%). The remaining (100-SLIDE_W)/2 on each side lets the
@@ -58,7 +62,9 @@ export function SingleImageView({
   onDownload,
   onCopyPrompt,
   onCopySeed,
+  onAnalyze,
   onDelete,
+  onInpaint,
 }: Props) {
   const t = useT();
   const images = slots
@@ -315,6 +321,28 @@ export function SingleImageView({
               type="button"
               size="icon-sm"
               variant="ghost"
+              className="rounded-full"
+              title={t("analysis.action")}
+              onClick={() => onAnalyze(shown)}
+            >
+              <ScanSearch aria-hidden />
+              <span className="sr-only">{t("analysis.action")}</span>
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="rounded-full"
+              title={t("inpaint.start")}
+              onClick={() => onInpaint(shown)}
+            >
+              <Paintbrush aria-hidden />
+              <span className="sr-only">{t("inpaint.start")}</span>
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
               className="text-destructive rounded-full"
               title={t("action.delete")}
               onClick={() => onDelete(shown)}
@@ -341,7 +369,7 @@ export function SingleImageView({
                   className={cn(
                     "aspect-[3/4] h-16 shrink-0 overflow-hidden rounded border transition",
                     i === currentIdx
-                      ? "ring-primary ring-2"
+                      ? "ring-primary ring-offset-canvas ring-2 ring-offset-2"
                       : "opacity-70 hover:opacity-100"
                   )}
                 >

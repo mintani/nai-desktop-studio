@@ -11,6 +11,11 @@ export const env = createEnv({
   server: {
     CORS_ORIGIN: z.url().default("http://localhost:3001"),
     PORT: z.coerce.number().int().default(3000),
+    /**
+     * Address to listen on instead of this machine only. The API has no login,
+     * so anything that can reach the address can use the stored key.
+     */
+    NAI_HOST: z.string().min(1).optional(),
     NOVELAI_API_KEY: z.string().min(1).optional(),
     NOVELAI_IMAGE_BASE: z.url().optional(),
     NOVELAI_API_BASE: z.url().optional(),

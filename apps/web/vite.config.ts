@@ -14,7 +14,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   // Bound to every interface, not just localhost. The app is developed over
   // SSH on a machine with no desktop, so the browser that opens it is always
-  // on another machine — and the API next door already listens the same way.
+  // on another machine. Only the page is served here; the API next door stays
+  // on loopback unless NAI_HOST opens it.
   server: { port: 3001, host: true },
   // `@/*` and `@nai-desktop-studio/ui/*` are declared once, in tsconfig.json.
   resolve: { tsconfigPaths: true },

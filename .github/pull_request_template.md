@@ -8,6 +8,7 @@ Closes #
 
 - [ ] `bun run check`（oxlint + oxfmt）
 - [ ] `bun run check-types`
+- [ ] `bun run test`
 - [ ] `bun run build`
 - [ ] 実際に動かして確認した
 

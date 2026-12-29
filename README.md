@@ -33,9 +33,8 @@ http://localhost:3001 を開くと、最初に API トークンを聞かれる�
 Get Persistent API Token で取得して貼る。トークンは `~/.config/nai-desktop-studio/settings.json`
 （パーミッション 600）に保存され、NovelAI への認証にだけ使う。
 
-> [!WARNING]
-> 画面（3001）と API（3000）は、同じネットワークの他の端末からも開ける。API に認証は無いので、
-> 信頼できないネットワークでは動かさない。
+API（3000）はこの PC からだけ使える。開発中の画面（3001）は他の端末からも開けるが、そのままでは
+API に届かない。API も開ける方法と危険は [docs/api.md](docs/api.md#待ち受けとアクセスの制限) にある。
 
 ## 構成
 
@@ -108,6 +107,7 @@ packages/
 | `bun run build` | 本番ビルド |
 | `bun run check-types` | 型チェック |
 | `bun run check` | oxlint + oxfmt |
+| `bun run test` | API に届く相手を確かめるテスト |
 
 API の仕様は [docs/api.md](docs/api.md)。server の環境変数はどれも任意で、
 `apps/server/.env.example` にある。

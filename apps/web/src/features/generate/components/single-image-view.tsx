@@ -8,6 +8,7 @@ import {
   Download,
   Hash,
   Loader2,
+  Paintbrush,
   ScanSearch,
   Trash2,
 } from "lucide-react";
@@ -36,6 +37,7 @@ type Props = {
   onCopySeed: (image: GeneratedImage) => void;
   onAnalyze: (image: GeneratedImage) => void;
   onDelete: (image: GeneratedImage) => void;
+  onInpaint: (image: GeneratedImage) => void;
 };
 
 // Carousel slide width (%). The remaining (100-SLIDE_W)/2 on each side lets the
@@ -62,6 +64,7 @@ export function SingleImageView({
   onCopySeed,
   onAnalyze,
   onDelete,
+  onInpaint,
 }: Props) {
   const t = useT();
   const images = slots
@@ -324,6 +327,17 @@ export function SingleImageView({
             >
               <ScanSearch aria-hidden />
               <span className="sr-only">{t("analysis.action")}</span>
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="rounded-full"
+              title={t("inpaint.start")}
+              onClick={() => onInpaint(shown)}
+            >
+              <Paintbrush aria-hidden />
+              <span className="sr-only">{t("inpaint.start")}</span>
             </Button>
             <Button
               type="button"

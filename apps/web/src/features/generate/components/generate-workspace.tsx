@@ -17,7 +17,7 @@ import { useSituations } from "@/features/situations/hooks/queries";
 import { useStyles } from "@/features/styles/hooks/queries";
 import type { Style } from "@/features/styles/types/style";
 
-import { INITIAL_FORM, MODEL_OPTIONS } from "../constants";
+import { INITIAL_FORM, MODEL_OPTIONS, SIZE_OPTIONS } from "../constants";
 import { useAnlasEstimate } from "../hooks/use-anlas-estimate";
 import { useGenerationEngine } from "../hooks/use-generation-engine";
 import { useImageLibrary } from "../hooks/use-image-library";
@@ -32,6 +32,8 @@ import {
   type GenerationJob,
   type SelectedCharacter,
 } from "../lib/compose";
+import { bytesToBase64 } from "@/lib/base64";
+
 import { readImageFile } from "../lib/image-file";
 import { countMetadata, readPngMetadata } from "../lib/png-metadata";
 import { loadStyleReferenceImages } from "../lib/style-references";
@@ -54,6 +56,8 @@ import { AnlasConfirmDialog } from "./anlas-confirm-dialog";
 import type { ReferenceCost } from "./anlas-confirm-dialog";
 import { ImageDropDialog } from "./image-drop-dialog";
 import type { DropAction, DroppedImage } from "./image-drop-dialog";
+import { InpaintDialog } from "./inpaint-dialog";
+import type { InpaintTarget } from "./inpaint-dialog";
 import { GeneratePanel } from "./generate-panel";
 import { HistoryFooter } from "./history-footer";
 import { ImageGrid } from "./image-grid";
@@ -194,6 +198,48 @@ export function GenerateWorkspace() {
     setDroppedImage(null);
   }
 
+  // The image whose mask is being painted. Held apart from the form: a mask
+  // only becomes part of the run once it is saved.
+  const [inpaintTarget, setInpaintTarget] = useState<InpaintTarget | null>(
+    null
+  );
+
+  async function startInpaint(image: GeneratedImage) {
+    try {
+      const response = await fetch(resolveImageSrc(image));
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      setInpaintTarget({
+        previewUrl: resolveImageSrc(image),
+        imageBase64: bytesToBase64(bytes),
+        maskBase64: null,
+        size: SIZE_OPTIONS.find(
+          (option) => option.w === image.width && option.h === image.height
+        )?.value,
+      });
+    } catch {
+      toast.error(t("inpaint.errorLoad"));
+    }
+  }
+
+  function saveMask(maskBase64: string) {
+    if (!inpaintTarget) return;
+    // A mask replaces i2i rather than joining it: NovelAI runs an infill on a
+    // different model and cannot take both.
+    if (form.i2i) URL.revokeObjectURL(form.i2i.previewUrl);
+    update({
+      i2i: null,
+      // The mask covers the image pixel for pixel, so the run takes its size.
+      ...(inpaintTarget.size ? { size: inpaintTarget.size } : {}),
+      inpaint: {
+        previewUrl: inpaintTarget.previewUrl,
+        imageBase64: inpaintTarget.imageBase64,
+        maskBase64,
+        strength: form.inpaint?.strength ?? 0.7,
+      },
+    });
+    setInpaintTarget(null);
+  }
+
   function applyDrop(action: DropAction) {
     if (!droppedImage) return;
     const { previewUrl, imageBase64, metadata, metadataCount } = droppedImage;
@@ -209,6 +255,8 @@ export function GenerateWorkspace() {
       if (form.i2i) URL.revokeObjectURL(form.i2i.previewUrl);
       update({
         i2i: { previewUrl, imageBase64, strength: 0.7, noise: 0 },
+        // Only one of the two can be sent, and a mask would win.
+        inpaint: null,
       });
       closeDrop(true);
       return;
@@ -502,6 +550,7 @@ export function GenerateWorkspace() {
       setAnalysisImage(image);
     },
     onDelete: handleDelete,
+    onInpaint: (image: GeneratedImage) => void startInpaint(image),
   };
 
   return (
@@ -570,6 +619,14 @@ export function GenerateWorkspace() {
               anlasText={anlasText}
               onGenerate={() => void handleGenerate()}
               onCancel={engine.cancel}
+              onEditMask={() => {
+                if (!form.inpaint) return;
+                setInpaintTarget({
+                  previewUrl: form.inpaint.previewUrl,
+                  imageBase64: form.inpaint.imageBase64,
+                  maskBase64: form.inpaint.maskBase64,
+                });
+              }}
             />
           </aside>
         )}
@@ -694,6 +751,12 @@ export function GenerateWorkspace() {
           </span>
         </div>
       )}
+
+      <InpaintDialog
+        target={inpaintTarget}
+        onSave={saveMask}
+        onCancel={() => setInpaintTarget(null)}
+      />
 
       <ImageDropDialog
         image={droppedImage}

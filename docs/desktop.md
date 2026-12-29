@@ -56,5 +56,6 @@ onnxruntime-node は OS で大きさが違う（1.29.0 では Windows x64 が 64
   そのまま同梱する作りなので、対応を増やすときは runner を足す（Intel Mac なら Intel の
   runner、Linux なら ubuntu + webkit2gtk などの依存）
 - **署名していない。** macOS は Gatekeeper、Windows は SmartScreen の警告が出る
-- ローカル API は全インターフェースで待ち受ける（[api.md](api.md)）
+- ローカル API はこの PC からだけ使える。`NAI_HOST` を設定してもデスクトップ版では開かない
+  （[api.md](api.md#待ち受けとアクセスの制限)）
 - 設定の保存先はどの OS でも `~/.config/nai-desktop-studio`

@@ -78,6 +78,9 @@ fn main() {
                 .args([server.to_string_lossy().to_string()])
                 .env("PORT", port.to_string())
                 .env("CORS_ORIGIN", webview_origin())
+                // Empty means this machine only. Set here so a NAI_HOST left in
+                // the user's environment for development does not open the app.
+                .env("NAI_HOST", "")
                 .spawn()?;
 
             // The sidecar's output goes to the terminal rather than nowhere:

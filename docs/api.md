@@ -1,7 +1,8 @@
 # ローカル API 仕様
 
 `apps/server`（Hono / Bun, 既定 `http://localhost:3000`）が公開するエンドポイント。
-デスクトップアプリとして 1 台のマシンで完結させる前提なので、認証は無く、待ち受けは localhost のみ。
+1 台のマシンで完結させる前提なので、認証は無い。待ち受けは全インターフェースなので、
+同じネットワークの他の端末からも届く。信頼できないネットワークでは動かさない。
 
 失敗はどれも `{ "error": "<1 文>" }` で返し、種類は HTTP ステータスで表す。リクエストの検証に
 落ちた場合も同じ形（400）で、最初の 1 件だけを載せる。呼び出し側はこのアプリ自身の画面しか
@@ -15,8 +16,8 @@ NovelAI の API キーと出力先は設定ファイルに保存する。保存�
 
 | メソッド | パス | 説明 |
 | --- | --- | --- |
-| `GET` | `/settings` | `{ hasApiKey, apiKeyPreview, outputDir, defaultModel, plan, generationMode }` |
-| `PUT` | `/settings` | body `{ apiKey?, outputDir?, defaultModel?, plan?, generationMode? }` → `GET` と同じ形 |
+| `GET` | `/settings` | `{ hasApiKey, apiKeyPreview, outputDir, defaultModel, plan, generationMode, openSections }` |
+| `PUT` | `/settings` | body `{ apiKey?, outputDir?, defaultModel?, plan?, generationMode?, openSections? }` → `GET` と同じ形 |
 | `DELETE` | `/settings/api-key` | 保存済みキーを消す → `GET` と同じ形 |
 | `POST` | `/settings/verify` | body `{ apiKey? }`（省略時は保存済みキー）。NovelAI に問い合わせて疎通確認 |
 
@@ -27,9 +28,12 @@ NovelAI の API キーと出力先は設定ファイルに保存する。保存�
 多めに出る側へ倒している。
 
 `generationMode` は `"queue" | "alternate"`。複数枚生成の出し方を選ぶ。
-`queue` は 1 枚ずつストリーミングで生成（`n_samples` は 1、Opus では無料）、
+`queue` は 1 枚ずつストリーミングで生成（`n_samples` は 1。V4.5 までなら Opus の軽量枠で無料）、
 `alternate` は 1 回のリクエストで全枚数をまとめて生成（NovelAI が ZIP で返す。Anlas を消費）。
-既定は `"queue"` — Opus で無料の側なので、意図しない課金を避けられる。
+既定は `"queue"` — 軽量枠が効く側なので、意図しない課金を避けられる。V5 は軽量枠の対象外で、
+見積りにも割引を入れない。
+
+`openSections` は最初から開いておくパネルの欄の id。既定は `["template"]`。
 
 `/settings/verify` はキーが無いときだけ 428 を返す。それ以外は常に 200 で、
 成功なら `{ ok: true, subscription }`、失敗なら `{ ok: false, error }` を返す
@@ -76,6 +80,10 @@ event: error     data: { "type": "error", "message": "..." }
 - バイブ転送・精密参照は送れない。V5 で `controlnet` / `character_references` を送ると 400。
   `/novelai/encode-vibe` も V5 のモデル名を受け付けない。エンコード結果はモデル固有なので、
   V5 向けに作っても使い道が無く、2 Anlas だけが消える
+- NovelAI 公式は V5 の精密参照（`character_references` にあたるもの）に後から対応したが、
+  このアプリは未対応で、V5 では断る
+- V5 Curated には inpaint 用のモデルが無いので、`nai-diffusion-4-5-curated-inpainting` へ送る。
+  そのため V5 Curated の inpaint に透過の指定を付けると断る
 - `noise_schedule` と `variety_boost` は V5 では無視する。公式アプリもリクエストから落としている
 - `tag_hint_transparent_background: true` のとき、プロンプトのタグ末尾（クオリティタグの前）に
   `transparent background` を足す。公式アプリが同じ位置に足していて、フラグ自体は「そのタグが
